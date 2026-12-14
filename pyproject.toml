@@ -21,3 +21,4 @@ packages = ["changelog_forge"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]

@@ -5,6 +5,7 @@ agruparlos por tag de versión -> renderizar Markdown -> escribir el archivo.
 """
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -74,13 +75,37 @@ def _git(repo: Path, *args: str) -> str:
             text=True,
             encoding="utf-8",
             errors="replace",
+            env={**os.environ, "LC_ALL": "C"},  # mensajes de git estables
         )
     except FileNotFoundError as exc:
         raise ChangelogError("no se encontró 'git' en el PATH") from exc
     if proc.returncode != 0:
         msg = proc.stderr.strip() or f"git {' '.join(args)} falló"
+        if msg.startswith("fatal: "):
+            msg = msg[len("fatal: "):]
         raise ChangelogError(msg)
     return proc.stdout
+
+
+def _check_repo(repo: Path) -> None:
+    """Comprueba que `repo` es un directorio dentro de un repositorio git."""
+    if not repo.is_dir():
+        raise ChangelogError(f"el directorio '{repo}' no existe")
+    try:
+        _git(repo, "rev-parse", "--git-dir")
+    except ChangelogError as exc:
+        if "not a git repository" in str(exc):
+            raise ChangelogError(f"'{repo}' no es un repositorio git") from exc
+        raise
+
+
+def _ref_exists(repo: Path, ref: str) -> bool:
+    """True si `ref` (HEAD, refs/tags/x...) apunta a un commit."""
+    try:
+        _git(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    except ChangelogError:
+        return False
+    return True
 
 
 def read_commits(repo: Path, from_tag: Optional[str] = None) -> list[tuple[str, str, str]]:
@@ -88,16 +113,17 @@ def read_commits(repo: Path, from_tag: Optional[str] = None) -> list[tuple[str, 
 
     El orden es el de git log con --topo-order: del más reciente al más antiguo.
     Si `from_tag` existe, solo se incluyen los commits posteriores a ese tag.
+    Un repositorio sin commits devuelve una lista vacía.
     """
+    _check_repo(repo)
+    if not _ref_exists(repo, "HEAD"):
+        return []
     args = ["log", "--topo-order", f"--format=%H{_FIELD_SEP}%s{_FIELD_SEP}%b{_RECORD_SEP}"]
     if from_tag:
-        args.append(f"{from_tag}..HEAD")
-    try:
-        out = _git(repo, *args)
-    except ChangelogError as exc:
-        if "does not have any commits" in str(exc):
-            return []
-        raise
+        if not _ref_exists(repo, f"refs/tags/{from_tag}"):
+            raise ChangelogError(f"el tag '{from_tag}' no existe en el repositorio")
+        args.append(f"refs/tags/{from_tag}..HEAD")
+    out = _git(repo, *args)
 
     commits: list[tuple[str, str, str]] = []
     for record in out.split(_RECORD_SEP):
@@ -216,6 +242,10 @@ def generate(repo: Path, output: Path, from_tag: Optional[str] = None) -> Path:
     releases = group_by_release(entries, read_tags(repo))
     text = render_markdown(releases)
 
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(text, encoding="utf-8", newline="\n")
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with output.open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+    except OSError as exc:
+        raise ChangelogError(f"no se pudo escribir '{output}': {exc.strerror or exc}") from exc
     return output

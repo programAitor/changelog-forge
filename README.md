@@ -3,7 +3,7 @@
 CLI en Python que genera un `CHANGELOG.md` a partir del historial de git,
 usando [Conventional Commits](https://www.conventionalcommits.org/). Sin dependencias externas.
 
-> **Estado:** en desarrollo. La generación ya funciona (fase 2); los tests llegan en la fase 3.
+> **Estado:** versión 0.1.0 completa, con tests.
 
 ## Instalación
 
@@ -83,8 +83,25 @@ Los commits que no siguen el formato se ignoran.
 changelog_forge/
   cli.py     # argumentos y punto de entrada
   core.py    # lectura, parseo, agrupación y renderizado
-tests/       # llegan en la fase 3
+tests/
+  test_core.py  # unitarios y de integración con repos git temporales
 ```
+
+## Códigos de salida
+
+| Código | Significado |
+|---|---|
+| 0 | Changelog generado |
+| 1 | Error esperable: git ausente, ruta que no es un repo, tag inexistente, fallo al escribir |
+| 2 | Argumentos inválidos (lo devuelve argparse) |
+
+## Limitaciones
+
+- Los commits se asignan a una versión según su posición en el historial (`git log --topo-order`)
+  respecto a los tags. En historiales con ramas fusionadas, un commit de una rama que
+  nació antes de un tag puede aparecer en una versión anterior a la de su fusión.
+- `--from-tag` solo acepta tags, no ramas ni SHAs.
+- Un repositorio sin commits genera un changelog vacío.
 
 ## Desarrollo
 
@@ -92,3 +109,6 @@ tests/       # llegan en la fase 3
 pip install -e ".[dev]"
 pytest
 ```
+
+Los tests de integración crean repositorios temporales y necesitan `git` en el PATH
+(se omiten si no está disponible). `pytest` funciona también sin instalar el paquete.

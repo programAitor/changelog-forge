@@ -1,31 +1,34 @@
 # ESTADO: changelog-forge
 
+**Proyecto completo (versión 0.1.0).** Las tres fases están terminadas.
+
 ## Fase 1: estructura y README (completada)
 - Paquete `changelog_forge`, `pyproject.toml` con el comando `changelog-forge`, README y firmas.
 
 ## Fase 2: código principal (completada)
+- `core.py`: lectura de commits, tags, parseo convencional, agrupación por versión y renderizado.
+- CLI funcional con `--repo`, `--output`, `--from-tag` y `--version`.
+
+## Fase 3: tests y pulido (completada)
 
 ### Hecho
-- `core.py` implementado: `read_commits`, `read_tags`, `parse_commit`, `group_by_release`, `render_markdown` y `generate`.
-- Commits convencionales con ámbito opcional, `!` y pie `BREAKING CHANGE:`; el resto se ignora.
-- Agrupación por tag (anotado o ligero) con fecha; los commits posteriores al último tag van en "Sin publicar".
-- Un commit no convencional que lleva tag sigue marcando el límite de la versión.
-- `ChangelogError` para fallos de git; el CLI los muestra y devuelve código 1.
-- Verificado a mano con un repo temporal: salida completa, `--from-tag`, repo vacío y repo inválido.
+- `tests/test_core.py`: 34 tests (parseo, agrupación, render exacto y repos git temporales).
+- Casos cubiertos: tags anotados y ligeros, commit no convencional con tag, `--from-tag`, sin tags, repo vacío, merges, Unicode, directorios de salida nuevos y códigos de salida del CLI.
+- Comprobado que los tests detectan fallos: dos cambios deliberados al código rompieron tests.
+- Errores claros: ruta inexistente, "no es un repositorio git" y tag inexistente (antes mostraba el texto largo de git).
+- git se ejecuta con `LC_ALL=C` para que los mensajes no dependan del idioma del sistema.
+- **Corrección:** la escritura del archivo usaba `Path.write_text(newline=...)`, que falla en Python 3.9. Ahora usa `open(..., newline="\n")`, coherente con `requires-python >=3.9`.
+- README con códigos de salida, limitaciones y desarrollo; `pyproject.toml` con `pythonpath` para `pytest`.
 
-### Decisiones y cambios respecto a la fase 1
-- `group_by_release` ahora recibe `(entries, tags)` en vez de solo commits, para no perder límites de tag.
-- Se añadió `read_tags`. `--output` es relativo al directorio actual, no al repo.
-- El README se actualizó con la salida real.
+### Pendiente (opcional, fuera del plan)
+- Probar en Python 3.9 real (aquí solo se pudo con 3.12).
+- Plantillas de formato configurables o salida para GitHub Releases.
+- Publicar en PyPI y añadir CI.
 
-### Pendiente
-- **Fase 3:** `tests/test_core.py` con repos git temporales (el escenario verificado a mano sirve de base).
-- Mensaje de error más limpio para `--from-tag` con un tag inexistente (hoy muestra el texto largo de git).
-- Revisar historiales con merges y casos límite (sin tags, tags solo ligeros, caracteres Unicode).
-- Pulido final del README.
-
-### Git (commit de la fase 2)
+### Git (commit de la fase 3)
 ```bash
-git add changelog_forge/core.py changelog_forge/cli.py README.md ESTADO.md
-git commit -m "feat: genera el changelog desde commits convencionales (fase 2)"
+printf '__pycache__/\n*.egg-info/\n.pytest_cache/\n' > .gitignore
+git add .gitignore changelog_forge/ tests/ README.md pyproject.toml ESTADO.md
+git commit -m "test: suite de tests, errores claros y pulido del README (fase 3)"
+git tag v0.1.0
 ```
